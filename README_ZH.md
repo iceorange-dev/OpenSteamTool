@@ -200,7 +200,7 @@ OpenSteamTool 不再在 DLL 中内置字节模式签名。相反，每次启动�
 
 查找顺序（每次启动）：
 
-1. **远程来源** — 依次尝试，直到找到文件：`madoiscool/steam-monitor`（GitHub）、`mmxlyo/steam-monitor`（jsDelivr CDN）、`luatools/steam-monitor`（git.lua.tools）、`mmxlyo/steam-monitor`（GitHub），最后是 `OpenSteam001/steam-monitor`（2026 年 9 月起停止发布，仅涵盖旧版 Steam）
+1. **远程来源** — 依次尝试，直到找到文件：`madoiscool/steam-monitor`（GitHub）、`mmxlyo/steam-monitor`（jsDelivr CDN）、`luatools/steam-monitor`（git.lua.tools）、`mmxlyo/steam-monitor`（GitHub）。不支持 2026 年 10 月之前的 Steam 客户端
 2. **本地缓存** — `<Steam>\opensteamtool\pattern\<subdir>\<sha256>.toml`。仅当远程不可达时使用。每次成功远程获取后覆盖缓存
 
 每次启动都会咨询远程，因此用户自动获取上游重新发布（例如机器人添加新签名或修复现有签名），无需清除任何缓存

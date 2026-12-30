@@ -192,7 +192,7 @@ OpenSteamTool ya no incluye firmas de patrones de bytes (byte-pattern signatures
 
 Orden de búsqueda (en cada inicio):
 
-1.**Fuentes remotas**, en este orden hasta que una tenga el archivo: `madoiscool/steam-monitor` (GitHub), `mmxlyo/steam-monitor` (jsDelivr CDN), `luatools/steam-monitor` (git.lua.tools), `mmxlyo/steam-monitor` (GitHub) y, por último, `OpenSteam001/steam-monitor`, que dejó de publicar en septiembre de 2026 y solo cubre versiones antiguas de Steam.
+1.**Fuentes remotas**, en este orden hasta que una tenga el archivo: `madoiscool/steam-monitor` (GitHub), `mmxlyo/steam-monitor` (jsDelivr CDN), `luatools/steam-monitor` (git.lua.tools), `mmxlyo/steam-monitor` (GitHub). No se admiten clientes de Steam anteriores a octubre de 2026.
 2.**Caché local** — `<Steam>\opensteamtool\pattern\<subdir>\<sha256>.toml`. Se utiliza **únicamente** cuando el servidor remoto no está disponible. La caché se sobrescribe tras cada consulta remota exitosa.
 
 Se consulta al servidor remoto en cada inicio para que los usuarios obtengan automáticamente las nuevas publicaciones del proyecto principal (por ejemplo, si el bot añade una nueva firma o corrige una existente) sin tener que limpiar ninguna caché.

@@ -14,10 +14,10 @@
 namespace RemoteToml {
 
 namespace {
-    // OpenSteam001/steam-monitor stopped publishing in September 2026, so it
-    // comes last and only serves older Steam builds. The others are maintained
-    // by different people on different hosts: a build missing from one may be
-    // in the next, and no single outage takes out more than some of them.
+    // Maintained by different people on different hosts: a build missing from
+    // one may be in the next, and no single outage takes out all of them.
+    // OpenSteam001/steam-monitor is absent because it stopped in September 2026
+    // and only covers clients with the old CNetPacket layout.
     //
     // Hooks are installed at the published RVA without checking it, so a source
     // that names the wrong function crashes Steam. Verify one before adding it.
@@ -26,7 +26,6 @@ namespace {
         "https://cdn.jsdelivr.net/gh/mmxlyo/steam-monitor@{channel}/{component}/{sha256}.toml",
         "https://git.lua.tools/luatools/steam-monitor/raw/branch/{channel}/{component}/{sha256}.toml",
         "https://raw.githubusercontent.com/mmxlyo/steam-monitor/{channel}/{component}/{sha256}.toml",
-        "https://raw.githubusercontent.com/OpenSteam001/steam-monitor/{channel}/{component}/{sha256}.toml",
     };
 
     static bool HasPlaceholder(std::string_view text, std::string_view placeholder)

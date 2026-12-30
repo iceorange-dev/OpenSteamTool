@@ -199,7 +199,7 @@ OpenSteamTool no longer ships byte-pattern signatures inside the DLL. Instead, o
 
 Lookup order (every launch):
 
-1. **Remote sources**, in this order until one has the file: `madoiscool/steam-monitor` (GitHub), `mmxlyo/steam-monitor` (jsDelivr CDN), `luatools/steam-monitor` (git.lua.tools), `mmxlyo/steam-monitor` (GitHub), and finally `OpenSteam001/steam-monitor`, which stopped publishing in September 2026 and only covers older Steam builds.
+1. **Remote sources**, in this order until one has the file: `madoiscool/steam-monitor` (GitHub), `mmxlyo/steam-monitor` (jsDelivr CDN), `luatools/steam-monitor` (git.lua.tools), `mmxlyo/steam-monitor` (GitHub). Steam clients older than October 2026 are not supported.
 2. **Local cache** — `<Steam>\opensteamtool\pattern\<subdir>\<sha256>.toml`. Used **only** when remote is unreachable. The cache is overwritten after every successful remote fetch.
 
 Remote is consulted on every launch so users automatically pick up upstream re-publications (e.g. the bot adding a new signature, or fixing an existing one) without having to clear any cache.

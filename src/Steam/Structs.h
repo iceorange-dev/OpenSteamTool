@@ -5,6 +5,7 @@
 // are kept in lockstep with steamclient(64).dll.
 
 #include "Types.h"
+#include <cstddef>
 #include "Enums.h"
 
 
@@ -206,15 +207,21 @@ struct IKeyValuesSystem {
 };
 using KeyValuesSystemSteam_t = IKeyValuesSystem* (*)();
 
+// Layout since Steam's October 2026 client, which inserted two version stamps
+// after m_hConnection. Older clients have m_pubData at +0x08; reading either
+// layout as the other crashes Steam on the first packet it receives.
 struct CNetPacket
 {
 	HCONNECTION m_hConnection;
+	uint32 m_unVersionStamps[2];
 	uint8* m_pubData;
 	uint32 m_cubData;
 	int32 m_cRef;
 	uint8* m_pubNetworkBuffer;
 	CNetPacket* m_pNext;
 };
+static_assert(offsetof(CNetPacket, m_pubData) == 0x10);
+static_assert(offsetof(CNetPacket, m_cubData) == 0x18);
 
 struct MsgHdr
 {
