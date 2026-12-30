@@ -7,18 +7,27 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string_view>
 #include <vector>
 
 namespace RemoteToml {
 
 namespace {
-    constexpr const char* kGithubTemplate =
-        "https://raw.githubusercontent.com/OpenSteam001/steam-monitor/"
-        "{channel}/{component}/{sha256}.toml";
-    constexpr const char* kJsdelivrTemplate =
-        "https://cdn.jsdelivr.net/gh/OpenSteam001/steam-monitor@"
-        "{channel}/{component}/{sha256}.toml";
+    // OpenSteam001/steam-monitor stopped publishing in September 2026, so it
+    // comes last and only serves older Steam builds. The others are maintained
+    // by different people on different hosts: a build missing from one may be
+    // in the next, and no single outage takes out more than some of them.
+    //
+    // Hooks are installed at the published RVA without checking it, so a source
+    // that names the wrong function crashes Steam. Verify one before adding it.
+    constexpr const char* kSourceTemplates[] = {
+        "https://raw.githubusercontent.com/madoiscool/steam-monitor/{channel}/{component}/{sha256}.toml",
+        "https://cdn.jsdelivr.net/gh/mmxlyo/steam-monitor@{channel}/{component}/{sha256}.toml",
+        "https://git.lua.tools/luatools/steam-monitor/raw/branch/{channel}/{component}/{sha256}.toml",
+        "https://raw.githubusercontent.com/mmxlyo/steam-monitor/{channel}/{component}/{sha256}.toml",
+        "https://raw.githubusercontent.com/OpenSteam001/steam-monitor/{channel}/{component}/{sha256}.toml",
+    };
 
     static bool HasPlaceholder(std::string_view text, std::string_view placeholder)
     {
@@ -57,7 +66,7 @@ namespace {
     {
         const std::string remoteUrlTemplate = Config::GetRemoteUrlTemplate();
         if (remoteUrlTemplate.empty())
-            return { kGithubTemplate, kJsdelivrTemplate };
+            return { std::begin(kSourceTemplates), std::end(kSourceTemplates) };
 
         if (!IsValidTemplate(remoteUrlTemplate)) {
             LOG_WARN("RemoteToml: remote.url_template must contain "
@@ -101,7 +110,8 @@ Result Fetch(const Request& request)
                  request.channel, request.component, cacheDir.string(), mkdirEc.message());
     }
 
-    // 3. Try remote (mirror chain with early-out on 404).
+    // 3. Try each source in turn. They are independent, so a 404 only means
+    //    that this one does not have the build.
     const std::vector<std::string> urlTemplates = BuildUrlTemplates();
     OSTPlatform::Http::Result http;
     std::string lastUrl;
@@ -116,16 +126,8 @@ Result Fetch(const Request& request)
 
         if (http.ok && http.status == 200) break;
 
-        if (http.ok && http.status == 404) {
-            LOG_WARN("RemoteToml({}/{}): mirror has no such file (HTTP 404): {}",
-                     request.channel, request.component, lastUrl);
-            break;   // all mirrors serve same data
-        }
-
-        if (i + 1 < urlTemplates.size()) {
-            LOG_WARN("RemoteToml({}/{}): mirror failed ({} ok={} HTTP={}), falling back",
-                     request.channel, request.component, lastUrl, http.ok, http.status);
-        }
+        LOG_WARN("RemoteToml({}/{}): source failed ({} ok={} HTTP={})",
+                 request.channel, request.component, lastUrl, http.ok, http.status);
     }
 
     // 4. Remote OK → write cache, return body.
