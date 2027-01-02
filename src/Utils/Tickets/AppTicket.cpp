@@ -3,9 +3,19 @@
 #include "OSTPlatform/include/SteamCredentialStore.h"
 #include "Utils/Config/LuaConfig.h"
 #include "Utils/Logging/Log.h"
+#include "dllmain.h"
+
+#include <charconv>
+#include <cstring>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
 
 namespace AppTicket {
     constexpr AppId_t kLocalAppTicketSourceAppId = 7;
+    constexpr size_t kAppTicketExpiryOffset = 36;
     constexpr size_t kSteamIdTicketMinimumSize = 16;
 
     static uint64_t GetSteamIDFromCredentialStore(AppId_t appId) {
@@ -39,9 +49,72 @@ namespace AppTicket {
         return ticket;
     }
 
-    // Exploit steamdrmp's off-by-four ticket parsing vulnerability:
+    static std::vector<uint8_t> DecodeHex(std::string_view hex) {
+        std::vector<uint8_t> bytes(hex.size() / 2);
+        for (size_t i = 0; i < bytes.size(); ++i) {
+            const char* digits = hex.data() + 2 * i;
+            if (std::from_chars(digits, digits + 2, bytes[i], 16).ptr != digits + 2) return {};
+        }
+        return bytes;
+    }
+
+    // Steam keeps every ownership ticket it was issued for the active account in
+    // userdata/<account>/config/localconfig.vdf, as a flat block of "<appid>" "<hex>" pairs.
+    // Returns the one that expires last. A ticket issued to someone else (a family-shared
+    // game carries the lender's SteamID) is skipped, because a forged ticket keeps the
+    // SteamID of its source and that has to match the logged-in user.
+    static std::vector<uint8_t> ReadNewestLocalConfigTicket() {
+        uint32_t accountId = 0;
+        std::wstring universe;
+        if (OSTPlatform::SteamCredentialStore::GetActiveUser(accountId, universe)
+                != OSTPlatform::SteamCredentialStore::Status::Ok) {
+            return {};
+        }
+
+        const std::string path = std::format("{}\\userdata\\{}\\config\\localconfig.vdf", SteamInstallPath, accountId);
+        std::ifstream file(path, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+        const size_t section = text.find("\"apptickets\"");
+        if (section == std::string::npos) {
+            LOG_DEBUG("ReadNewestLocalConfigTicket: no apptickets in {}", path);
+            return {};
+        }
+        const size_t end = text.find('}', section);
+
+        std::vector<uint8_t> newest;
+        uint32_t newestExpiry = 0;
+        // The AppId keys are quoted too, but far too short to pass for a ticket.
+        for (size_t open = text.find('"', section + 12); open < end; ) {
+            const size_t close = text.find('"', open + 1);
+            if (close >= end) break;
+            const std::string_view value(text.data() + open + 1, close - open - 1);
+            open = text.find('"', close + 1);
+            if (value.size() % 2 != 0 || value.size() / 2 <= kAppTicketSignatureSize) continue;
+
+            std::vector<uint8_t> ticket = DecodeHex(value);
+            if (ticket.empty()) continue;
+            uint64_t steamId = 0;
+            uint32_t expiry = 0;
+            std::memcpy(&steamId, ticket.data() + kAppTicketSteamIdOffset, sizeof(steamId));
+            std::memcpy(&expiry, ticket.data() + kAppTicketExpiryOffset, sizeof(expiry));
+            if (static_cast<uint32_t>(steamId) != accountId) continue;
+            if (newest.empty() || expiry > newestExpiry) {
+                newest = std::move(ticket);
+                newestExpiry = expiry;
+            }
+        }
+        return newest;
+    }
+
+    // Exploit steamdrmp's off-by-four ticket parsing vulnerability. It reads the AppId from
+    // the bytes spliced in before the signature, so any ticket signed for this account will
+    // do as the source. AppId 7 was once cached on every machine; Steam is now refused that
+    // ticket, which left nothing to forge from and ended in launch error 54.
     static std::vector<uint8_t> ForgeLocalAppOwnershipTicket(AppId_t appId) {
         std::vector<uint8_t> source = Hooks_Decryption::GetCacheAppOwnershipTicket(kLocalAppTicketSourceAppId);
+        if (source.size() <= kAppTicketSignatureSize) {
+            source = ReadNewestLocalConfigTicket();
+        }
         if (source.size() <= kAppTicketSignatureSize) {
             LOG_DEBUG("ForgeLocalAppOwnershipTicket for AppId {}: no source appticket", appId);
             return {};
@@ -56,8 +129,10 @@ namespace AppTicket {
         ticket.insert(ticket.end(), appIdBytes, appIdBytes + sizeof(AppId_t));
         ticket.insert(ticket.end(), source.begin() + signedSize, source.end());
 
+        AppId_t sourceAppId = 0;
+        std::memcpy(&sourceAppId, source.data() + kAppTicketAppIdOffset, sizeof(sourceAppId));
         LOG_INFO("Forged App Ownership Ticket, AppId: {}, SourceAppId: {}, Physical Size: {}, Total Size: {}",
-                 appId, kLocalAppTicketSourceAppId, ticket.size(), source.size());
+                 appId, sourceAppId, ticket.size(), source.size());
         return ticket;
     }
 
